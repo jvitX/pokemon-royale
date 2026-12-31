@@ -186,10 +186,7 @@ async function runSingleBattle(mon1, mon2) {
       }),
     ]);
     return result;
-  } finally {
-    clearTimeout(timer);
-    battleStream.destroy();
-  }
+  try { await battleStream.destroy(); } catch {}
 }
 
 if (!isMainThread) {
