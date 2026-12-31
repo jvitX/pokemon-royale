@@ -31,14 +31,19 @@ class SmartAI extends RandomPlayerAI {
     this.lastRequest = null;
   }
 
+  safeChoose(choice) {
+    try {
+      this.choose(choice);
+    } catch {}
+  }
+
   receiveError(error) {
     if (error.message.startsWith('[Unavailable choice]')) {
       if (this.lastRequest?.active?.[0]) {
         const moves = this.lastRequest.active[0].moves;
         const idx = moves.findIndex((m) => !m.disabled && m.pp !== 0);
-        this.choose(`move ${idx >= 0 ? idx + 1 : 1}`);
+        this.safeChoose(`move ${idx >= 0 ? idx + 1 : 1}`);
       }
-      return;
     }
   }
 
@@ -46,11 +51,11 @@ class SmartAI extends RandomPlayerAI {
     this.lastRequest = request;
     if (request.wait) return;
     if (request.teamPreview) {
-      this.choose('default');
+      this.safeChoose('default');
       return;
     }
     if (request.forceSwitch) {
-      this.choose('pass');
+      this.safeChoose('pass');
       return;
     }
     if (!request.active) return;
@@ -60,7 +65,6 @@ class SmartAI extends RandomPlayerAI {
     const sideMon = request.side?.pokemon?.[0];
     const moves = active.moves || [];
 
-    // Calcula % de HP atual
     let hpPct = 100;
     if (sideMon?.condition) {
       const m = sideMon.condition.match(/^(\d+)\/(\d+)/);
@@ -137,7 +141,7 @@ class SmartAI extends RandomPlayerAI {
       choice += ' terastallize';
     }
 
-    this.choose(choice);
+    this.safeChoose(choice);
   }
 }
 
@@ -146,8 +150,8 @@ async function runSingleBattle(mon1, mon2) {
   const streams = BattleStreams.getPlayerStreams(battleStream);
   const p1 = new SmartAI(streams.p1, mon1, mon2);
   const p2 = new SmartAI(streams.p2, mon2, mon1);
-  void p1.start();
-  void p2.start();
+  p1.start().catch(() => {});
+  p2.start().catch(() => {});
 
   const battlePromise = (async () => {
     let forcedTie = false;
@@ -158,7 +162,7 @@ async function runSingleBattle(mon1, mon2) {
           const t = Number(line.slice(6));
           if (t >= 60 && !forcedTie) {
             forcedTie = true;
-            void streams.omniscient.write('>forcetie');
+            try { void streams.omniscient.write('>forcetie'); } catch {}
           }
         } else if (line.startsWith('|win|')) {
           return line.slice(5).trim() === 'P1' ? 1 : 2;
@@ -168,14 +172,14 @@ async function runSingleBattle(mon1, mon2) {
       }
     }
     return 0;
-  })();
+  })().catch(() => 0);
 
   const startCmd =
     `>start ${JSON.stringify({ formatid: 'gen9customgame' })}\n` +
     `>player p1 ${JSON.stringify({ name: 'P1', team: mon1.packed })}\n` +
     `>player p2 ${JSON.stringify({ name: 'P2', team: mon2.packed })}`;
 
-  void streams.omniscient.write(startCmd);
+  try { void streams.omniscient.write(startCmd); } catch {}
 
   let timer;
   try {
@@ -186,7 +190,10 @@ async function runSingleBattle(mon1, mon2) {
       }),
     ]);
     return result;
-  try { await battleStream.destroy(); } catch {}
+  } finally {
+    clearTimeout(timer);
+    try { await battleStream.destroy(); } catch {}
+  }
 }
 
 if (!isMainThread) {
@@ -267,10 +274,74 @@ if (!isMainThread) {
       })
     );
 
-    // Junta resultados na matriz triangular única
     const matrixChars = new Array(totalPairs);
     const stats = teams.map((t) => ({
       num: t.num,
+      name: t.name,
+      types: t.types,
+      source: t.source,
+      set: {
+        item: t.set.item,
+        ability: t.set.ability,
+        nature: t.set.nature,
+        teraType: t.set.teraType,
+        evs: t.set.evs,
+        moves: t.set.moves,
+      },
+      wins: 0,
+      losses: 0,
+      ties: 0,
+    }));
+
+    let ptr = 0;
+    for (let wIdx = 0; wIdx < numWorkers; wIdx++) {
+      const arr = workerResults[wIdx];
+      for (let k = 0; k < arr.length; k++) {
+        const res = arr[k];
+        const [i, j] = allPairs[ptr];
+        matrixChars[ptr] = String(res);
+        if (res === 1) {
+          stats[i].wins++;
+          stats[j].losses++;
+        } else if (res === 2) {
+          stats[j].wins++;
+          stats[i].losses++;
+        } else {
+          stats[i].ties++;
+          stats[j].ties++;
+        }
+        ptr++;
+      }
+    }
+
+    const totalOpponents = N - 1;
+    const ranking = stats.map((s, idx) => {
+      const kd = s.losses > 0 ? +(s.wins / s.losses).toFixed(2) : s.wins;
+      const winrate = +((s.wins / Math.max(1, totalOpponents)) * 100).toFixed(2);
+      return { ...s, index: idx, kd, winrate };
+    });
+
+    ranking.sort((a, b) => b.kd - a.kd || b.wins - a.wins || a.num - b.num);
+
+    fs.writeFileSync('docs/ranking.json', JSON.stringify(ranking));
+    fs.writeFileSync('docs/matchups.txt', matrixChars.join(''));
+    fs.writeFileSync(
+      'docs/meta.json',
+      JSON.stringify({
+        totalPokemon: N,
+        totalUniqueMatchups: totalPairs,
+        battlesPerPair,
+        durationSeconds: +((Date.now() - startTime) / 1000).toFixed(1),
+        updatedAt: new Date().toISOString(),
+      })
+    );
+
+    console.log('TOP 10 K/D:');
+    ranking.slice(0, 10).forEach((r, i) => {
+      console.log(`#${i + 1} ${r.name} | K/D: ${r.kd} | Vitorias: ${r.wins}/${totalOpponents} (${r.winrate}%)`);
+    });
+  })();
+}
       name: t.name,
       types: t.types,
       source: t.source,
