@@ -1,0 +1,48 @@
+name: Simular Batalhas Pokemon
+
+on:
+  workflow_dispatch:
+    inputs:
+      max_pokemon:
+        description: 'Quantos Pokemon simular (use 50 para teste rapido ou 1025 para todos)'
+        required: true
+        default: '1025'
+      battles_per_pair:
+        description: 'Batalhas por confronto (1 = ~4 min, 3 = ~12 min mais preciso)'
+        required: true
+        default: '1'
+
+permissions:
+  contents: write
+
+jobs:
+  run-simulation:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Baixar repositorio
+        uses: actions/checkout@v4
+
+      - name: Configurar Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+
+      - name: Instalar motor do Pokemon Showdown
+        run: npm install
+
+      - name: Baixar builds Pro (Smogon + Randbats)
+        run: npm run build-teams
+
+      - name: Rodar simulacao 1025x1025
+        env:
+          MAX_POKEMON: ${{ github.event.inputs.max_pokemon }}
+          BATTLES_PER_PAIR: ${{ github.event.inputs.battles_per_pair }}
+        run: npm run simulate
+
+      - name: Salvar ranking no repositorio
+        run: |
+          git config user.name "Pokemon Sim Bot"
+          git config user.email "bot@users.noreply.github.com"
+          git add docs/ranking.json docs/matchups.txt docs/meta.json
+          git commit -m "Atualiza ranking (${{ github.event.inputs.max_pokemon }} Pokemon)" || echo "Sem mudancas"
+          git push
