@@ -1,0 +1,432 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Pokémon 1025 Battle Royale — Ranking K/D</title>
+  <style>
+    :root {
+      --bg: #0b1020;
+      --card: #131b31;
+      --card2: #192340;
+      --border: #27345a;
+      --text: #eef2ff;
+      --muted: #94a3b8;
+      --accent: #facc15;
+      --green: #22c55e;
+      --red: #ef4444;
+      --blue: #38bdf8;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.5;
+      padding-bottom: 48px;
+    }
+    header {
+      background: linear-gradient(135deg, #162040 0%, #0b1020 100%);
+      border-bottom: 1px solid var(--border);
+      padding: 20px 16px;
+      text-align: center;
+    }
+    header h1 { font-size: 1.5rem; margin-bottom: 6px; }
+    header h1 span { color: var(--accent); }
+    .meta-bar { font-size: 0.82rem; color: var(--muted); }
+    .container { max-width: 1080px; margin: 0 auto; padding: 16px; }
+
+    .tabs { display: flex; gap: 8px; margin-bottom: 16px; }
+    .tab-btn {
+      flex: 1; padding: 12px; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--card); color: var(--text); font-weight: 700; cursor: pointer;
+    }
+    .tab-btn.active { background: var(--blue); color: #081020; border-color: var(--blue); }
+
+    .podium {
+      display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 12px; margin-bottom: 20px;
+    }
+    .podium-card {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 14px; text-align: center; cursor: pointer; transition: transform 0.15s;
+    }
+    .podium-card:hover { transform: translateY(-2px); border-color: var(--accent); }
+    .podium-card img { width: 84px; height: 84px; image-rendering: pixelated; }
+    .rank-badge {
+      display: inline-block; padding: 2px 10px; border-radius: 99px;
+      font-weight: 800; font-size: 0.8rem; margin-bottom: 6px;
+    }
+    .rank-1 { background: #facc15; color: #000; }
+    .rank-2 { background: #cbd5e1; color: #000; }
+    .rank-3 { background: #d97706; color: #fff; }
+
+    .controls {
+      display: grid; grid-template-columns: 2fr 1fr 1fr; gap: 10px; margin-bottom: 14px;
+    }
+    @media (max-width: 640px) { .controls { grid-template-columns: 1fr; } }
+    input, select {
+      width: 100%; padding: 10px 12px; border-radius: 10px;
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      font-size: 0.95rem;
+    }
+
+    .table-wrap {
+      background: var(--card); border: 1px solid var(--border);
+      border-radius: 14px; overflow-x: auto;
+    }
+    table { width: 100%; border-collapse: collapse; font-size: 0.9rem; }
+    th, td { padding: 10px 12px; text-align: left; border-bottom: 1px solid var(--border); }
+    th { background: var(--card2); color: var(--muted); font-size: 0.78rem; text-transform: uppercase; }
+    tr:hover td { background: rgba(56, 189, 248, 0.08); cursor: pointer; }
+    .mon-cell { display: flex; align-items: center; gap: 10px; }
+    .mon-cell img { width: 40px; height: 40px; image-rendering: pixelated; }
+
+    .type-pill {
+      display: inline-block; padding: 2px 7px; border-radius: 6px;
+      font-size: 0.7rem; font-weight: 700; text-transform: uppercase; margin-right: 3px;
+      color: #fff; text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+    }
+    .kd-good { color: var(--green); font-weight: 800; }
+    .kd-bad { color: var(--red); font-weight: 700; }
+
+    /* Versus Tab */
+    .vs-box {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px; padding: 18px;
+    }
+    .vs-grid { display: grid; grid-template-columns: 1fr auto 1fr; gap: 12px; align-items: center; }
+    @media (max-width: 640px) { .vs-grid { grid-template-columns: 1fr; } }
+    .vs-result {
+      margin-top: 18px; padding: 16px; border-radius: 12px;
+      background: var(--card2); text-align: center;
+    }
+
+    /* Modal */
+    .modal-bg {
+      display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.75);
+      z-index: 50; padding: 16px; overflow-y: auto; align-items: center; justify-content: center;
+    }
+    .modal-bg.open { display: flex; }
+    .modal {
+      background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+      max-width: 620px; width: 100%; padding: 20px; position: relative;
+    }
+    .close-btn {
+      position: absolute; top: 12px; right: 14px; background: var(--card2);
+      color: var(--text); border: 1px solid var(--border); border-radius: 8px;
+      padding: 4px 10px; cursor: pointer; font-weight: 700;
+    }
+    .build-grid {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin: 12px 0;
+      background: var(--card2); padding: 12px; border-radius: 10px; font-size: 0.85rem;
+    }
+    .moves-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-bottom: 14px; }
+    .move-chip {
+      background: #0e1528; border: 1px solid var(--border); padding: 6px 10px;
+      border-radius: 8px; font-size: 0.85rem; font-weight: 600;
+    }
+    .list-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; font-size: 0.82rem; }
+    @media (max-width: 520px) { .list-cols, .build-grid { grid-template-columns: 1fr; } }
+    .mini-box { background: var(--card2); padding: 10px; border-radius: 10px; }
+    .mini-box h4 { margin-bottom: 6px; font-size: 0.85rem; }
+    .empty-state {
+      background: var(--card); border: 1px solid var(--border); border-radius: 14px;
+      padding: 28px; text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>⚔️ Pokémon <span>1025²</span> Battle Royale</h1>
+    <div class="meta-bar" id="metaBar">Carregando dados da simulação...</div>
+  </header>
+
+  <div class="container">
+    <div class="tabs">
+      <button class="tab-btn active" onclick="switchTab('ranking')">🏆 Ranking K/D</button>
+      <button class="tab-btn" onclick="switchTab('versus')">⚡ Comparar 1v1</button>
+    </div>
+
+    <div id="tab-ranking">
+      <div class="podium" id="podium"></div>
+
+      <div class="controls">
+        <input id="searchInput" type="text" placeholder="Buscar Pokémon ou #número..." oninput="renderTable()" />
+        <select id="typeFilter" onchange="renderTable()">
+          <option value="">Todos os Tipos</option>
+        </select>
+        <select id="sortSelect" onchange="renderTable()">
+          <option value="kd">Ordenar: Melhor K/D</option>
+          <option value="wins">Ordenar: Mais Vitórias</option>
+          <option value="num">Ordenar: Pokédex #</option>
+        </select>
+      </div>
+
+      <div class="table-wrap" id="tableWrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Pos</th>
+              <th>Pokémon</th>
+              <th>Tipos</th>
+              <th>K/D</th>
+              <th>V / D / E</th>
+              <th>Winrate</th>
+            </tr>
+          </thead>
+          <tbody id="tbody"></tbody>
+        </table>
+      </div>
+    </div>
+
+    <div id="tab-versus" style="display:none;">
+      <div class="vs-box">
+        <div class="vs-grid">
+          <div>
+            <label style="font-size:0.8rem;color:var(--muted)">Pokémon 1</label>
+            <select id="vs1" onchange="renderVersus()"></select>
+          </div>
+          <div style="text-align:center;font-weight:900;font-size:1.3rem;color:var(--accent)">VS</div>
+          <div>
+            <label style="font-size:0.8rem;color:var(--muted)">Pokémon 2</label>
+            <select id="vs2" onchange="renderVersus()"></select>
+          </div>
+        </div>
+        <div class="vs-result" id="vsResult">Selecione dois Pokémon acima.</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="modal-bg" id="modalBg" onclick="if(event.target===this)closeModal()">
+    <div class="modal" id="modalContent"></div>
+  </div>
+
+  <script>
+    const TYPE_COLORS = {
+      Normal:'#A8A77A', Fire:'#EE8130', Water:'#6390F0', Electric:'#F7D02C', Grass:'#7AC74C',
+      Ice:'#96D9D6', Fighting:'#C22E28', Poison:'#A33EA1', Ground:'#E2BF65', Flying:'#A98FF3',
+      Psychic:'#F95587', Bug:'#A6B91A', Rock:'#B6A136', Ghost:'#735797', Dragon:'#6F35FC',
+      Dark:'#705746', Steel:'#B7B7CE', Fairy:'#D685AD'
+    };
+
+    let ranking = [];
+    let byIndex = [];
+    let matchupsStr = '';
+    let N = 0;
+
+    const spriteUrl = (num) => `https://raw.githubusercontent.com/PokeAPI/sprites/master/sprites/pokemon/${num}.png`;
+    const typePills = (types) => types.map(t => `<span class="type-pill" style="background:${TYPE_COLORS[t] || '#555'}">${t}</span>`).join('');
+
+    function getMatchResult(idxA, idxB) {
+      if (idxA === idxB || !matchupsStr) return 0;
+      const a = Math.min(idxA, idxB);
+      const b = Math.max(idxA, idxB);
+      const pos = a * N - (a * (a + 1)) / 2 + (b - a - 1);
+      const code = Number(matchupsStr[pos] || 0);
+      if (code === 0) return 0;
+      return idxA < idxB ? code : (code === 1 ? 2 : 1);
+    }
+
+    function switchTab(name) {
+      document.getElementById('tab-ranking').style.display = name === 'ranking' ? 'block' : 'none';
+      document.getElementById('tab-versus').style.display = name === 'versus' ? 'block' : 'none';
+      document.querySelectorAll('.tab-btn').forEach((b, i) => {
+        b.classList.toggle('active', (i === 0 && name === 'ranking') || (i === 1 && name === 'versus'));
+      });
+    }
+
+    function renderPodium() {
+      const top3 = ranking.slice(0, 3);
+      document.getElementById('podium').innerHTML = top3.map((m, i) => `
+        <div class="podium-card" onclick="openModal(${m.index})">
+          <div class="rank-badge rank-${i + 1}">#${i + 1} Lugar</div><br>
+          <img src="${spriteUrl(m.num)}" alt="${m.name}">
+          <h3>${m.name}</h3>
+          <div style="margin:4px 0">${typePills(m.types)}</div>
+          <div style="font-size:1.1rem;font-weight:800;color:var(--green)">K/D: ${m.kd}</div>
+          <div style="font-size:0.8rem;color:var(--muted)">${m.wins}V - ${m.losses}D (${m.winrate}%)</div>
+        </div>
+      `).join('');
+    }
+
+    function renderTable() {
+      const q = document.getElementById('searchInput').value.trim().toLowerCase();
+      const type = document.getElementById('typeFilter').value;
+      const sort = document.getElementById('sortSelect').value;
+
+      let list = ranking.filter(m => {
+        if (type && !m.types.includes(type)) return false;
+        if (q && !m.name.toLowerCase().includes(q) && !String(m.num).includes(q)) return false;
+        return true;
+      });
+
+      if (sort === 'wins') list.sort((a, b) => b.wins - a.wins || b.kd - a.kd);
+      else if (sort === 'num') list.sort((a, b) => a.num - b.num);
+      else list.sort((a, b) => b.kd - a.kd || b.wins - a.wins);
+
+      const tbody = document.getElementById('tbody');
+      tbody.innerHTML = list.slice(0, 300).map((m) => {
+        const globalRank = ranking.indexOf(m) + 1;
+        return `
+          <tr onclick="openModal(${m.index})">
+            <td><strong>#${globalRank}</strong></td>
+            <td>
+              <div class="mon-cell">
+                <img loading="lazy" src="${spriteUrl(m.num)}" alt="${m.name}">
+                <div>
+                  <strong>${m.name}</strong><br>
+                  <span style="font-size:0.75rem;color:var(--muted)">Dex #${m.num} • ${m.source}</span>
+                </div>
+              </div>
+            </td>
+            <td>${typePills(m.types)}</td>
+            <td class="${m.kd >= 1 ? 'kd-good' : 'kd-bad'}">${m.kd}</td>
+            <td>${m.wins} / ${m.losses} / ${m.ties}</td>
+            <td>${m.winrate}%</td>
+          </tr>
+        `;
+      }).join('');
+    }
+
+    function renderVersus() {
+      const i1 = Number(document.getElementById('vs1').value);
+      const i2 = Number(document.getElementById('vs2').value);
+      const m1 = byIndex[i1];
+      const m2 = byIndex[i2];
+      if (!m1 || !m2) return;
+
+      const res = getMatchResult(i1, i2);
+      const verdict = res === 1 ? `🏆 ${m1.name} venceu!` : res === 2 ? `🏆 ${m2.name} venceu!` : '🤝 Empate!';
+
+      document.getElementById('vsResult').innerHTML = `
+        <div style="display:flex;justify-content:space-around;align-items:center;flex-wrap:wrap;gap:12px;">
+          <div>
+            <img src="${spriteUrl(m1.num)}" width="80"><br>
+            <strong>${m1.name}</strong><br>
+            <small style="color:var(--muted)">K/D ${m1.kd} • ${m1.set.item || 'Sem Item'}</small>
+          </div>
+          <div style="font-size:1.25rem;font-weight:900;color:var(--accent)">${verdict}</div>
+          <div>
+            <img src="${spriteUrl(m2.num)}" width="80"><br>
+            <strong>${m2.name}</strong><br>
+            <small style="color:var(--muted)">K/D ${m2.kd} • ${m2.set.item || 'Sem Item'}</small>
+          </div>
+        </div>
+      `;
+    }
+
+    function openModal(idx) {
+      const m = byIndex[idx];
+      const globalRank = ranking.indexOf(m) + 1;
+      const beatenBy = [];
+      const defeated = [];
+
+      if (matchupsStr) {
+        for (const other of ranking) {
+          if (other.index === m.index) continue;
+          const r = getMatchResult(m.index, other.index);
+          if (r === 1 && defeated.length < 6) defeated.push(other); // melhores vítimas (ranking já ordenado)
+          if (r === 2) beatenBy.push(other);
+        }
+      }
+      const worstLosses = beatenBy.slice(-6).reverse();
+
+      const evText = Object.entries(m.set.evs || {})
+        .filter(([, v]) => v > 0)
+        .map(([k, v]) => `${v} ${k.toUpperCase()}`)
+        .join(' / ');
+
+      document.getElementById('modalContent').innerHTML = `
+        <button class="close-btn" onclick="closeModal()">✕ Fechar</button>
+        <div style="display:flex;align-items:center;gap:14px;">
+          <img src="${spriteUrl(m.num)}" width="80">
+          <div>
+            <h2>#${globalRank} ${m.name} <small style="color:var(--muted)">(#${m.num})</small></h2>
+            <div style="margin:4px 0">${typePills(m.types)}</div>
+            <div style="font-size:0.9rem">
+              <strong class="${m.kd >= 1 ? 'kd-good' : 'kd-bad'}">K/D: ${m.kd}</strong> •
+              ${m.wins}V / ${m.losses}D / ${m.ties}E (${m.winrate}%)
+            </div>
+          </div>
+        </div>
+
+        <div class="build-grid">
+          <div><strong>Fonte:</strong> ${m.source}</div>
+          <div><strong>Item:</strong> ${m.set.item || 'Nenhum'}</div>
+          <div><strong>Ability:</strong> ${m.set.ability}</div>
+          <div><strong>Nature:</strong> ${m.set.nature}</div>
+          <div><strong>Tera Type:</strong> ${m.set.teraType}</div>
+          <div><strong>EVs:</strong> ${evText || 'Padrão'}</div>
+        </div>
+
+        <div class="moves-list">
+          ${m.set.moves.map(mv => `<div class="move-chip">• ${mv}</div>`).join('')}
+        </div>
+
+        <div class="list-cols">
+          <div class="mini-box">
+            <h4 style="color:var(--green)">🔥 Maiores Vítimas (Top Ranking)</h4>
+            ${defeated.length ? defeated.map(x => `<div>#${ranking.indexOf(x)+1} ${x.name} (K/D ${x.kd})</div>`).join('') : 'Nenhuma'}
+          </div>
+          <div class="mini-box">
+            <h4 style="color:var(--red)">💀 Derrotas Mais Surpreendentes</h4>
+            ${worstLosses.length ? worstLosses.map(x => `<div>#${ranking.indexOf(x)+1} ${x.name} (K/D ${x.kd})</div>`).join('') : 'Invicto!'}
+          </div>
+        </div>
+      `;
+      document.getElementById('modalBg').classList.add('open');
+    }
+
+    function closeModal() {
+      document.getElementById('modalBg').classList.remove('open');
+    }
+
+    async function init() {
+      try {
+        const [rankRes, metaRes, matRes] = await Promise.all([
+          fetch('./ranking.json'),
+          fetch('./meta.json'),
+          fetch('./matchups.txt'),
+        ]);
+        if (!rankRes.ok) throw new Error('Ranking ainda não gerado.');
+        ranking = await rankRes.json();
+        const meta = metaRes.ok ? await metaRes.json() : {};
+        matchupsStr = matRes.ok ? (await matRes.text()).trim() : '';
+        N = ranking.length;
+
+        byIndex = new Array(N);
+        ranking.forEach(m => { byIndex[m.index] = m; });
+
+        document.getElementById('metaBar').textContent =
+          `${meta.totalPokemon || N} Pokémon • ${(meta.totalUniqueMatchups || 0).toLocaleString('pt-BR')} confrontos • ${meta.battlesPerPair || 1} luta(s)/par • Tempo: ${meta.durationSeconds || '?'}s`;
+
+        const types = Object.keys(TYPE_COLORS);
+        document.getElementById('typeFilter').innerHTML += types.map(t => `<option value="${t}">${t}</option>`).join('');
+
+        const alpha = [...ranking].sort((a, b) => a.num - b.num);
+        const optionsHtml = alpha.map(m => `<option value="${m.index}">#${m.num} ${m.name}</option>`).join('');
+        document.getElementById('vs1').innerHTML = optionsHtml;
+        document.getElementById('vs2').innerHTML = optionsHtml;
+        if (alpha.length > 1) document.getElementById('vs2').value = alpha[1].index;
+
+        renderPodium();
+        renderTable();
+        renderVersus();
+      } catch (e) {
+        document.getElementById('metaBar').textContent = 'Aguardando primeira simulação.';
+        document.getElementById('tab-ranking').innerHTML = `
+          <div class="empty-state">
+            <h2>Nenhum ranking encontrado ainda!</h2>
+            <p style="color:var(--muted);margin-top:8px;">
+              Vá na aba <strong>Actions</strong> do seu repositório no GitHub e execute o workflow
+              <strong>Simular Batalhas Pokemon</strong>. Assim que terminar, recarregue esta página!
+            </p>
+          </div>
+        `;
+      }
+    }
+
+    init();
+  </script>
+</body>
+</html>
