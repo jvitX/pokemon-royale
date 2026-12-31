@@ -11,12 +11,13 @@ function typeMultiplier(moveType, targetTypes, targetAbility = '') {
   if (moveType === 'Electric' && ['volt absorb', 'lightning rod', 'motor drive'].includes(ab)) return 0;
   if (moveType === 'Grass' && ab === 'sap sipper') return 0;
 
+  let mult = 1;
   for (const t of targetTypes) {
-    const typeData = Dex.types.get(t);
-    if (typeData?.damageTaken?.[moveType] === 3) return 0;
+    const dt = Dex.types.get(t)?.damageTaken?.[moveType];
+    if (dt === 3) return 0;
+    if (dt === 1) mult *= 2;
+    else if (dt === 2) mult *= 0.5;
   }
-  const mod = Dex.types.getEffectiveness(moveType, targetTypes);
-  const mult = Math.pow(2, mod);
   if (ab === 'wonder guard' && mult <= 1) return 0;
   return mult;
 }
